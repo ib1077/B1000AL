@@ -1,0 +1,121 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>MON Calculator</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="theme-color" content="#241d2f">
+<style>*{box-sizing:border-box;user-select:none}html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;color-scheme:dark}body{font-family:system-ui,sans-serif;color:#f4f9fc;max-width:480px;margin:auto;padding:6px 10px max(8px,env(safe-area-inset-bottom));height:100dvh;display:flex;flex-direction:column;touch-action:pan-y}button{font:inherit;cursor:pointer;border:0;touch-action:pan-y;color:white}button:disabled{cursor:default;opacity:.35}button:active{filter:brightness(1.2)}[hidden]{display:none!important}#updateApp{border-radius:7px;background:#23313a;color:#cad9df;font-size:10px;padding:4px 7px;align-self:flex-end}body{background:#241d2f;color:#fff8f4}#calcView,#rulerView{flex:1;min-height:0;display:flex;flex-direction:column;padding-top:8px}
+.normalDisplay{height:clamp(110px,23dvh,190px);margin-top:auto;min-height:0;background:black;border-radius:14px;padding:12px;display:flex;flex-direction:column;justify-content:flex-end;text-align:right;overflow:hidden;overflow-wrap:anywhere}
+#expression{font-size:clamp(17px,5vw,23px);color:#f1dfe9;white-space:pre-wrap;overflow:auto;max-height:65%}#answer{font-size:clamp(26px,8vw,40px);margin-top:10px;overflow:auto}
+#normalPad{flex:none;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding-top:8px}#normalPad button{background:#51445e;color:#fff8f4;border-radius:12px;height:clamp(34px,6.2dvh,52px);font-size:25px;font-weight:650}
+#normalPad .operator,#normalPad.timeMode [data-calc=time]{background:#f0b779;color:#2d2031}#normalPad [data-calc=time]{font-size:17px}#normalPad .colon{grid-column:1/-1;height:30px;font-size:13px}
+#rulerView{background:black}body:has(#rulerView:not([hidden])){background:#000}#naviFrame{width:100%;min-height:0;flex:1;border:0;color-scheme:normal}.swipeSpace{height:36px;flex:none}</style><body><button id="updateApp">Ver.0.1.21</button><div id="calcView"><div class="normalDisplay"><small id="expression"></small><strong id="answer">0</strong></div><div id="normalPad"><button data-calc=":" class="colon" disabled>時:分:秒</button><button data-calc="ac" class="">AC</button><button data-calc="back" class="">⌫</button><button data-calc="time">時間</button><button data-calc="/" class="operator">÷</button><button data-calc="7" class="">7</button><button data-calc="8" class="">8</button><button data-calc="9" class="">9</button><button data-calc="*" class="operator">×</button><button data-calc="4" class="">4</button><button data-calc="5" class="">5</button><button data-calc="6" class="">6</button><button data-calc="-" class="operator">−</button><button data-calc="1" class="">1</button><button data-calc="2" class="">2</button><button data-calc="3" class="">3</button><button data-calc="+" class="operator">+</button><button data-calc="sign">±</button><button data-calc="0" class="">0</button><button data-calc="." class="">.</button><button data-calc="=" class="operator">＝</button></div></div><section id="rulerView" hidden><iframe id="naviFrame" title="B回転計算尺と拡大読取窓" srcdoc="&lt;!doctype html&gt;&lt;html lang=&quot;ja&quot;&gt;&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width,initial-scale=1&quot;&gt;&lt;style&gt;
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#ddd;font:13px system-ui}body{display:flex;flex-direction:column;align-items:center;gap:6px;padding:4px 0}
+#zoom{width:100%;height:auto;max-height:25vh;object-fit:contain;flex:none;border:1px solid #35434a;border-radius:10px;background:#11191e}
+#reading{font-variant-numeric:tabular-nums;font-size:18px;flex:none;padding:2px}
+.controls{display:flex;gap:5px;width:100%;flex:none}button{min-height:38px;border:1px solid #50616b;border-radius:8px;background:#22313a;color:#eef5f7;font:inherit;padding:5px 8px;touch-action:manipulation}.controls button{flex:1}button[aria-pressed=true]{background:#397d69;border-color:#93dac0}#operation{font-size:11px;color:#a9bbc3;flex:none;min-height:16px}
+#dialArea{flex:1;min-height:0;width:100%;display:flex;align-items:flex-end;justify-content:center;container-type:size}#dial{width:min(100cqw,100cqh);height:min(100cqw,100cqh);touch-action:none;display:block}
+&lt;/style&gt;&lt;canvas id=&quot;zoom&quot; width=&quot;1000&quot; height=&quot;380&quot; aria-label=&quot;赤い針の位置の拡大読取窓&quot;&gt;&lt;/canvas&gt;&lt;div id=&quot;reading&quot;&gt;&lt;/div&gt;&lt;div class=&quot;controls&quot;&gt;&lt;button id=&quot;ring&quot; aria-pressed=&quot;true&quot;&gt;リング回転&lt;/button&gt;&lt;button id=&quot;read&quot; aria-pressed=&quot;false&quot;&gt;赤い針を移動&lt;/button&gt;&lt;/div&gt;&lt;div class=&quot;controls&quot;&gt;&lt;button id=&quot;inner10&quot;&gt;内10&lt;/button&gt;&lt;button id=&quot;inner60&quot;&gt;内60&lt;/button&gt;&lt;/div&gt;&lt;div id=&quot;operation&quot;&gt;&lt;/div&gt;&lt;div id=&quot;dialArea&quot;&gt;&lt;canvas id=&quot;dial&quot; width=&quot;1000&quot; height=&quot;1000&quot;&gt;&lt;/canvas&gt;&lt;/div&gt;&lt;script&gt;
+&#x27;use strict&#x27;;
+const canvas=document.getElementById(&#x27;dial&#x27;),c=canvas.getContext(&#x27;2d&#x27;),tau=Math.PI*2;
+let rotation=0,cursor=0,drag=null,last=0,mode=&quot;ring&quot;;
+const wrap=a=&gt;((a%tau)+tau)%tau, angle=v=&gt;tau*Math.log10(v/10), value=a=&gt;10*Math.pow(10,wrap(a)/tau);
+function line(a,r1,r2,color,width=1){c.save();c.rotate(a);c.beginPath();c.moveTo(0,-r1);c.lineTo(0,-r2);c.strokeStyle=color;c.lineWidth=width;c.stroke();c.restore()}
+function circle(r,fill,stroke,width=1){c.beginPath();c.arc(0,0,r,0,tau);c.fillStyle=fill;c.fill();if(stroke){c.strokeStyle=stroke;c.lineWidth=width;c.stroke()}}
+function textAt(s,a,r,color,size){c.save();c.rotate(a);c.translate(0,-r);c.fillStyle=color;c.font=&#x27;600 &#x27;+size+&#x27;px Arial&#x27;;c.textAlign=&#x27;center&#x27;;c.textBaseline=&#x27;middle&#x27;;c.fillText(s,0,0);c.restore()}
+const labels=[10,11,12,13,14,15,16,17,18,19,20,22,24,25,26,28,30,35,40,45,50,55,60,65,70,75,80,85,90,95];
+function scale(rot,outer){c.save();c.rotate(rot);for(let n=100;n&lt;1000;n++){const v=n/10;if(n&gt;=200&amp;&amp;n%2!==0||n&gt;=500&amp;&amp;n%5!==0)continue;let major=n%10===0;line(angle(v),outer?399:389,outer?(major?425:413):(major?369:379),outer?&#x27;#202629&#x27;:&#x27;#c2cbcc&#x27;,major?1.8:1)}for(const v of labels)textAt(v,angle(v),outer?454:347,(v===10||v===60)?&#x27;#c94c3f&#x27;:outer?&#x27;#172027&#x27;:&#x27;#ecf0ed&#x27;,outer?24:20);c.restore()}
+function hand(a,length,width,color){c.save();c.rotate(a);c.beginPath();c.moveTo(-width/2,22);c.lineTo(-width/2,-length+18);c.lineTo(0,-length);c.lineTo(width/2,-length+18);c.lineTo(width/2,22);c.closePath();c.fillStyle=color;c.fill();c.restore()}
+function draw(){c.clearRect(0,0,1000,1000);c.save();c.translate(500,500);let g=c.createLinearGradient(-450,-450,400,450);g.addColorStop(0,&#x27;#f7f8f5&#x27;);g.addColorStop(.35,&#x27;#8d979c&#x27;);g.addColorStop(.6,&#x27;#e4e7e4&#x27;);g.addColorStop(1,&#x27;#636d75&#x27;);circle(490,g,&#x27;#46555f&#x27;,3);for(let i=0;i&lt;120;i++)line(i*tau/120,480,488,&#x27;#637078&#x27;,2);circle(474,&#x27;#d8dad4&#x27;,&#x27;#f1f3ef&#x27;,2);circle(395,&#x27;#11191e&#x27;,&#x27;#48545a&#x27;,3);scale(rotation,true);scale(0,false);c.save();c.globalCompositeOperation=&#x27;destination-out&#x27;;circle(320,&#x27;black&#x27;);c.restore();c.save();c.rotate(cursor);c.fillStyle=&#x27;rgba(239,109,77,.09)&#x27;;c.beginPath();c.moveTo(-12,-325);c.lineTo(-12,-472);c.lineTo(12,-472);c.lineTo(12,-325);c.fill();line(0,322,472,&#x27;#f57557&#x27;,2);c.restore();
+c.restore();magnify();}
+const zoom=document.getElementById(&#x27;zoom&#x27;),z=zoom.getContext(&#x27;2d&#x27;),buffer=document.createElement(&#x27;canvas&#x27;);buffer.width=buffer.height=1000;const b=buffer.getContext(&#x27;2d&#x27;);
+function magnify(){b.clearRect(0,0,1000,1000);b.save();b.translate(500,500);b.rotate(-cursor);b.drawImage(canvas,-500,-500);b.restore();z.fillStyle=&#x27;#11191e&#x27;;z.fillRect(0,0,1000,380);z.drawImage(buffer,360,15,280,160,0,0,1000,380);z.strokeStyle=&#x27;#ff7155&#x27;;z.lineWidth=3;z.beginPath();z.moveTo(500,0);z.lineTo(500,380);z.stroke();document.getElementById(&#x27;reading&#x27;).textContent=&#x27;外 &#x27;+value(cursor-rotation).toFixed(2)+&#x27; ／ 内 &#x27;+value(cursor).toFixed(2);}
+function point(e){const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*1000-500,y=(e.clientY-r.top)/r.height*1000-500;return{a:Math.atan2(x,-y),r:Math.hypot(x,y)}}
+function setMode(next){drag=null;mode=next;for(const name of [&#x27;ring&#x27;,&#x27;read&#x27;])document.getElementById(name).setAttribute(&#x27;aria-pressed&#x27;,String(mode===name));document.getElementById(&#x27;operation&#x27;).textContent=mode===&#x27;ring&#x27;?&#x27;リングをドラッグして回転&#x27;:&#x27;目盛りをタップ・ドラッグして赤い針を移動&#x27;;}
+document.getElementById(&#x27;ring&#x27;).onclick=()=&gt;setMode(&#x27;ring&#x27;);
+document.getElementById(&#x27;read&#x27;).onclick=()=&gt;setMode(&#x27;read&#x27;);
+for(const v of [10,60])document.getElementById(&#x27;inner&#x27;+v).onclick=()=&gt;{if(drag)return;cursor=angle(v);draw()};
+canvas.onpointerdown=e=&gt;{if(drag||e.isPrimary===false)return;const p=point(e);if(p.r&lt;60||p.r&gt;500)return;drag={id:e.pointerId,mode,x:e.clientX,y:e.clientY,moved:false};last=p.a;canvas.setPointerCapture(e.pointerId)};
+canvas.onpointermove=e=&gt;{if(!drag||e.pointerId!==drag.id)return;const p=point(e);if(!drag.moved){if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)&lt;5)return;drag.moved=true}const delta=Math.atan2(Math.sin(p.a-last),Math.cos(p.a-last));if(drag.mode===&#x27;ring&#x27;)rotation=wrap(rotation+delta);else cursor=wrap(p.a);last=p.a;draw()};
+canvas.onpointerup=e=&gt;{if(!drag||e.pointerId!==drag.id)return;if(drag.mode===&#x27;read&#x27;&amp;&amp;!drag.moved){cursor=wrap(point(e).a);draw()}drag=null};
+canvas.onpointercancel=canvas.onlostpointercapture=()=&gt;{drag=null};
+let swipeStart=null;
+document.addEventListener(&#x27;pointerdown&#x27;,e=&gt;{if(e.target===canvas||e.target.closest?.(&#x27;button&#x27;)){swipeStart=null;return}swipeStart={x:e.clientX,y:e.clientY,t:Date.now()};e.target.setPointerCapture?.(e.pointerId)});
+document.addEventListener(&#x27;pointerup&#x27;,e=&gt;{if(!swipeStart)return;const dx=e.clientX-swipeStart.x,dy=e.clientY-swipeStart.y,ms=Date.now()-swipeStart.t;swipeStart=null;if(Math.abs(dx)&gt;45&amp;&amp;Math.abs(dx)&gt;Math.abs(dy)*1.4&amp;&amp;ms&lt;1400)parent.postMessage({type:&#x27;ruler-page-swipe&#x27;,dx},&#x27;*&#x27;)});
+document.addEventListener(&#x27;pointercancel&#x27;,()=&gt;swipeStart=null);
+setMode(&quot;ring&quot;);draw();&lt;/script&gt;&lt;/html&gt;"></iframe><div class="swipeSpace" aria-label="画面切替用余白"></div></section><script>(()=>{'use strict';
+const $=id=>document.getElementById(id);let input='',done=false,failed=false;
+function evaluate(s){const tokens=s.match(/(?:\d+(?:\.\d*)?|\.\d+)|[+*/-]/g)||[];if(tokens.join('')!==s)throw Error();let i=0;
+ function number(){let sign=1;while(tokens[i]==='+'||tokens[i]==='-'){if(tokens[i++]==='-')sign*=-1}const t=tokens[i++];if(!t||!/^\d|^\./.test(t))throw Error();return sign*Number(t)}
+ function product(){let n=number();while(tokens[i]==='*'||tokens[i]==='/'){const op=tokens[i++],b=number();if(op==='/'&&b===0)throw Error();n=op==='*'?n*b:n/b}return n}
+ let n=product();while(i<tokens.length){const op=tokens[i++];if(op!== '+'&&op!=='-')throw Error();const b=product();n=op==='+'?n+b:n-b}if(!Number.isFinite(n))throw Error();return Number(n.toPrecision(12))}
+function paint(){ $('answer').textContent=input?input.replaceAll('*','×').replaceAll('/','÷'):'0' }
+$('normalPad').onclick=e=>{const key=e.target.closest('[data-calc]')?.dataset.calc;if(!key)return;
+ if(key==='ac'){input='';done=failed=false;$('expression').textContent='';paint();return}
+ if(failed){input='';failed=false;$('expression').textContent=''}
+ if(key==='='){if(!input)return;try{const result=evaluate(input);$('expression').textContent=input.replaceAll('*','×').replaceAll('/','÷')+' =';input=String(result);if(/e/i.test(input)){input=result.toLocaleString('en-US',{useGrouping:false,maximumFractionDigits:12})}done=true;paint()}catch{$('answer').textContent='計算できません';failed=true}return}
+ if(key==='back'){input=input.slice(0,-1);done=false}
+ else if(key==='sign'){const m=input.match(/(\d*\.?\d+)$/);if(m){const start=input.length-m[0].length;const prev=input[start-1];if(prev==='-'&&(start===1||/[+*/-]/.test(input[start-2])))input=input.slice(0,start-1)+m[0];else input=input.slice(0,start)+'-'+m[0]}done=false}
+ else if(/[+*/-]/.test(key)){if(!input){if(key==='-')input='-'}else {input=input.replace(/[+*/-]+$/,'')+key}done=false}
+ else{if(done){input='';done=false;$('expression').textContent=''}const current=input.split(/[+*/-]/).pop();if(key==='.'&&current.includes('.'))return;if(input.length<40)input+=(key==='.'&&!current?'0.':key)}paint()};
+document.addEventListener('modechange',e=>{page=e.detail;document.body.dataset.page=page});let page=1,start=null,blockUntil=0;
+function begin(x,y,target){if(target.closest('iframe,input')){start=null;return;}start={x,y,t:Date.now()}}
+function finish(x,y){if(!start)return;const dx=x-start.x,dy=y-start.y,ms=Date.now()-start.t;start=null;if(Math.abs(dx)<45||Math.abs(dx)<Math.abs(dy)*1.4||ms>1400)return;
+ const next=Math.max(0,Math.min(2,page+(dx<0?1:-1)));if(next===page)return;page=next;
+ const key=document.querySelector('[data-calc="time"]');
+ if(page!==2 && (page===1)!==$('normalPad').classList.contains('timeMode'))$('normalPad').onclick({target:key});
+ $('calcView').hidden=page===2;$('rulerView').hidden=page!==2;document.body.dataset.page=page;blockUntil=Date.now()+400;}
+document.addEventListener('touchstart',e=>{if(e.touches.length!==1){start=null;return}const p=e.touches[0];begin(p.clientX,p.clientY,e.target)},{passive:true});
+document.addEventListener('touchend',e=>{const p=e.changedTouches[0];if(p)finish(p.clientX,p.clientY)},{passive:true});
+document.addEventListener('touchcancel',()=>start=null);
+window.addEventListener('message',e=>{if(e.source!==$('naviFrame').contentWindow||e.data?.type!=='ruler-page-swipe'||page!==2||!Number.isFinite(e.data.dx))return;start={x:0,y:0,t:Date.now()};finish(e.data.dx,0)});
+document.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button===0)begin(e.clientX,e.clientY,e.target)});
+document.addEventListener('pointerup',e=>{if(e.pointerType==='mouse')finish(e.clientX,e.clientY)});
+document.addEventListener('click',e=>{if(Date.now()<blockUntil){e.preventDefault();e.stopImmediatePropagation()}},true);paint();
+})();</script><script>
+const updateButton = document.getElementById('updateApp');
+let registration;
+async function registerApp() {
+  if (!('serviceWorker' in navigator) || !isSecureContext) throw Error('更新できません');
+  return registration || (registration = await navigator.serviceWorker.register('./sw.js', {updateViaCache:'none'}));
+}
+addEventListener('load', () => registerApp().catch(console.warn));
+updateButton.onclick = async () => {
+  const buttons = [...document.querySelectorAll('button')].map(button => [button,button.disabled]);
+  buttons.forEach(([button]) => button.disabled = true);
+  updateButton.textContent = '更新中…';
+  try {
+    const reg = await registerApp();
+    await reg.update();
+    const worker = reg.installing || reg.waiting;
+    if (worker && worker.state !== 'activated') await new Promise((resolve,reject) => {
+      const timeout = setTimeout(() => { cleanup(); reject(Error('更新待機終了')); },20000);
+      const cleanup = () => {clearTimeout(timeout);worker.removeEventListener('statechange',check)};
+      function check() {
+        if (worker.state === 'activated') {cleanup();resolve()}
+        else if (worker.state === 'redundant') {cleanup();reject(Error('更新失敗'))}
+      }
+      worker.addEventListener('statechange',check);
+      worker.postMessage({type:'SKIP_WAITING'});
+      check();
+    });
+    location.reload();
+  } catch (error) {
+    console.warn(error);
+    updateButton.textContent = '更新できません';
+    buttons.forEach(([button,disabled]) => button.disabled = disabled);
+    setTimeout(() => updateButton.textContent = 'Ver.0.1.21',2500);
+  }
+};
+</script><script>(()=>{'use strict';const $=id=>document.getElementById(id),pad=$('normalPad'),ordinary=pad.onclick;let mode=false,raw='',finished=false,saved=null;
+const keyButton=pad.querySelector('[data-calc="time"]');
+function formatted(d){if(!d)return '';if(d.includes(':'))return d;const p=d.padStart(6,'0');return p.slice(0,-4)+':'+p.slice(-4,-2)+':'+p.slice(-2)}
+function formula(){return raw.replace(/[\d:]+/g,formatted).replaceAll('+',' ＋ ').replaceAll('-',' − ')}
+function seconds(d){let h,m,s;if(d.includes(':')){const parts=d.split(':');if(parts.length>3||parts.some(x=>!/^\d+$/.test(x)))throw Error('時:分:秒を入力');[h,m,s=0]=parts.map(Number)}else{const p=d.padStart(6,'0');h=Number(p.slice(0,-4));m=Number(p.slice(-4,-2));s=Number(p.slice(-2))}if(m>59||s>59)throw Error('分・秒は59まで');return h*3600+m*60+s}
+function total(){if(!raw||/[+-]$/.test(raw))throw Error('式を入力');let n=0;for(const item of raw.match(/[+-]?[\d:]+/g)||[]){const neg=item[0]==='-';n+=(neg?-1:1)*seconds(item.replace(/^[+-]/,''))}return n}
+function result(n){return (n<0?'−':'')+String(Math.floor(Math.abs(n)/3600)).padStart(2,'0')+':'+String(Math.floor(Math.abs(n)%3600/60)).padStart(2,'0')+':'+String(Math.abs(n)%60).padStart(2,'0')}
+function paint(){ $('expression').textContent=formula()+(finished?' ＝':'');try{$('answer').textContent=raw?result(total()):'00:00:00'}catch(e){$('answer').textContent=/[+-]$/.test(raw)?'…':e.message} }
+pad.onclick=e=>{const k=e.target.closest('[data-calc]')?.dataset.calc;if(!k)return;if(k==='time'){
+ mode=!mode;document.dispatchEvent(new CustomEvent('modechange',{detail:mode?1:0}));keyButton.textContent=mode?'通常':'時間';keyButton.setAttribute('aria-pressed',String(mode));pad.classList.toggle('timeMode',mode);for(const b of pad.querySelectorAll('[data-calc]')){if(['*','/','.'].includes(b.dataset.calc))b.disabled=mode;if(b.dataset.calc===':')b.disabled=!mode;}
+ if(mode){saved=[$('expression').textContent,$('answer').textContent];paint()}else{[$('expression').textContent,$('answer').textContent]=saved||['','0']}return}
+ if(!mode){if(k!==':')ordinary(e);return}if(k==='ac'){raw='';finished=false}else if(k==='back'){raw=raw.slice(0,-1);finished=false}else if(k==='='){finished=true}else if(k==='+'||k==='-'){if(raw){raw=raw.replace(/[+-]$/,'')+k;finished=false}else if(k==='-')raw='-'}else if(k===':'){if(finished){raw='';finished=false}const d=raw.split(/[+-]/).pop();if(d&&!d.endsWith(':')&&d.split(':').length<3)raw+=':'}else if(/^\d$/.test(k)){if(finished){raw='';finished=false}const d=raw.split(/[+-]/).pop();const parts=d.split(':');const limit=parts.length===1?6:2;if(parts[parts.length-1].length<limit&&raw.length<80)raw+=k}paint();};
+})();
+</script><script>document.querySelector('[data-calc=time]').click()</script></body></html>

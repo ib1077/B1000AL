@@ -1,7 +1,7 @@
 {
-  "name": "MONitimer",
-  "short_name": "MONitimer",
-  "description": "MTG-B1000アラーム・通常電卓・円形計算尺",
+  "name": "B1000 Alarm",
+  "short_name": "B1000 Alarm",
+  "description": "MTG-B1000 時計・アラーム転送",
   "lang": "ja",
   "start_url": "./",
   "scope": "./",

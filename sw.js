@@ -1,19 +1,29 @@
-const CACHE = 'casio-b1000-calc-v020-ruler-controls';
-const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
-self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES)).then(() => self.skipWaiting()));
-});
-self.addEventListener('activate', event => {
-  event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith('casio-b1000-calc-') && key !== CACHE).map(key => caches.delete(key)))).then(() => self.clients.claim()));
-});
-self.addEventListener('fetch', event => {
-  const request = event.request;
-  if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
-  event.respondWith(caches.match(request).then(hit => hit || fetch(request).then(response => {
-    if (response.ok && request.url.startsWith(self.registration.scope)) {
-      const copy = response.clone();
-      caches.open(CACHE).then(cache => cache.put(request, copy));
-    }
-    return response;
-  }).catch(() => request.mode === 'navigate' ? caches.match('./index.html') : undefined)));
+const base=new URL(self.registration.scope);
+const prefix='mtg-b1000-alarm-'+base.pathname+'@';
+const cacheName=prefix+'0.1.21';
+const urls=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'].map(f=>new URL(f,base).href);
+self.addEventListener('install',e=>e.waitUntil((async()=>{
+ const store=await caches.open(cacheName);
+ await store.addAll(urls.map(url=>new Request(url,{cache:'reload'})));
+ await self.skipWaiting();
+})()));
+self.addEventListener('activate',e=>e.waitUntil((async()=>{
+ for(const key of await caches.keys()){
+  if(key.startsWith(prefix)&&key!==cacheName)await caches.delete(key);
+  if(key==='casio-b1000-calc-v020-ruler-controls'){
+   const old=await caches.open(key);
+   if(await old.match(base.href))await caches.delete(key);
+  }
+ }
+ await self.clients.claim();
+})()));
+self.addEventListener('fetch',e=>{
+ const req=e.request,url=new URL(req.url);
+ if(req.method!=='GET'||url.origin!==base.origin)return;
+ url.search='';url.hash='';
+ if(!urls.includes(url.href))return;
+ e.respondWith((async()=>{
+  const store=await caches.open(cacheName);
+  return (await store.match(url.href))||fetch(req);
+ })());
 });
